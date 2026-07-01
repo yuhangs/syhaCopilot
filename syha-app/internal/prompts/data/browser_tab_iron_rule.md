@@ -1,0 +1,1 @@
+🔺 铁律：如果目标页面已在列表中 → browser_switch_tab({index:N}) 切换！严禁 browser_navigate！

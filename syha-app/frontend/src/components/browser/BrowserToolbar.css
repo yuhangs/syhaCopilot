@@ -1,0 +1,203 @@
+/* ==================== Browser Toolbar ==================== */
+
+.browser-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 16px;
+  font-size: 13px;
+  border-bottom: 1px solid var(--color-border, #e5e7eb);
+  background: var(--color-surface, #f9fafb);
+  gap: 12px;
+  min-height: 40px;
+  flex-wrap: wrap;
+}
+
+/* --- Disabled state (feature off in settings) --- */
+.browser-toolbar-disabled {
+  background: linear-gradient(135deg, #f9fafb 0%, #f3f4f6 100%);
+  border-bottom: 1px solid #e5e7eb;
+}
+
+.browser-disabled-hint {
+  font-size: 12px;
+  color: var(--color-text-secondary, #6b7280);
+}
+
+/* --- Stopped state --- */
+.browser-toolbar-stopped {
+  background: linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%);
+  border-bottom: 1px solid #bae6fd;
+}
+
+/* --- Running state --- */
+.browser-toolbar-running {
+  background: linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%);
+  border-bottom: 1px solid #bbf7d0;
+}
+
+/* --- Login required --- */
+.browser-toolbar-login {
+  background: linear-gradient(135deg, #fefce8 0%, #fef9c3 100%);
+  border-bottom: 1px solid #fde68a;
+}
+
+/* --- Left section --- */
+.browser-toolbar-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+}
+
+.browser-icon {
+  font-size: 16px;
+  flex-shrink: 0;
+}
+
+.browser-label {
+  font-weight: 600;
+  color: var(--color-text, #111827);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 240px;
+}
+
+.browser-url {
+  font-size: 12px;
+  color: var(--color-text-secondary, #6b7280);
+  font-family: monospace;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.browser-login-hint {
+  font-size: 12px;
+  color: #a16207;
+  font-weight: 500;
+}
+
+.browser-status-badge {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: 10px;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.browser-status-badge.off {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+/* --- Right section --- */
+.browser-toolbar-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.browser-nav {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.browser-url-input {
+  width: 220px;
+  padding: 4px 10px;
+  font-size: 13px;
+  font-family: monospace;
+  border: 1px solid var(--color-border, #d1d5db);
+  border-radius: 6px;
+  background: var(--color-bg, #fff);
+  color: var(--color-text, #111827);
+  outline: none;
+  transition: border-color 0.15s;
+}
+
+.browser-url-input:focus {
+  border-color: var(--color-primary, #2563eb);
+  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.1);
+}
+
+.browser-error {
+  font-size: 12px;
+  color: #dc2626;
+  font-weight: 500;
+}
+
+.browser-loading-msg {
+  font-size: 12px;
+  color: #2563eb;
+  font-weight: 500;
+  animation: browserPulse 1.5s ease-in-out infinite;
+}
+
+@keyframes browserPulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.5; }
+}
+
+/* --- Buttons --- */
+.browser-btn {
+  padding: 4px 12px;
+  font-size: 13px;
+  font-weight: 500;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: opacity 0.15s, background 0.15s;
+}
+
+.browser-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.browser-btn-launch {
+  background: #2563eb;
+  color: #fff;
+}
+
+.browser-btn-launch:hover:not(:disabled) {
+  background: #1d4ed8;
+}
+
+.browser-btn-login-done {
+  background: #16a34a;
+  color: #fff;
+}
+
+.browser-btn-login-done:hover:not(:disabled) {
+  background: #15803d;
+}
+
+.browser-btn-go {
+  background: var(--color-primary, #2563eb);
+  color: #fff;
+  padding: 4px 10px;
+  min-width: 28px;
+}
+
+.browser-btn-go:hover:not(:disabled) {
+  background: #1d4ed8;
+}
+
+.browser-btn-stop {
+  background: transparent;
+  color: #ef4444;
+  font-size: 16px;
+  padding: 2px 8px;
+  border: 1px solid transparent;
+}
+
+.browser-btn-stop:hover:not(:disabled) {
+  background: #fef2f2;
+  border-color: #fecaca;
+}

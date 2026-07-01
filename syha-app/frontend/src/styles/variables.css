@@ -1,0 +1,287 @@
+/* ================================================================
+   syha 设计令牌 - CSS Variables
+   基于 PRD 第11.8节规范 - 完整变量体系
+   ================================================================ */
+
+:root {
+  /* ===== 品牌色 ===== */
+  --color-primary:           #2563A8;
+  --color-primary-hover:     #1E4D8C;
+  --color-primary-light:     #3B82C4;
+  --color-primary-bg:        #E8F0FE;
+  --color-primary-ring:      rgba(37, 99, 168, 0.15);
+  --color-primary-gradient:  linear-gradient(135deg, #2563A8 0%, #3B82C4 100%);
+
+  /* ===== 中性色 ===== */
+  --color-bg-page:           #F8FAFC;
+  --color-bg-panel:          #F1F5F9;
+  --color-bg-white:          #FFFFFF;
+  --color-bg-hover:          #F1F5F9;
+  --color-bg-active:         #E8F0FE;
+  --color-bg-selected:       #DBEAFE;
+  --color-bg-disabled:       #F1F5F9;
+  --color-bg-overlay:        rgba(15, 23, 42, 0.5);
+  --color-bg-tooltip:        #0F172A;
+  --color-border:            #E2E8F0;
+  --color-border-light:      #CBD5E1;
+  --color-border-strong:     #94A3B8;
+  --color-divider:           #F1F5F9;
+
+  /* ===== 文字色 ===== */
+  --color-text-primary:      #0F172A;
+  --color-text-secondary:    #475569;
+  --color-text-tertiary:     #94A3B8;
+  --color-text-link:         #2563A8;
+  --color-text-link-hover:   #1E4D8C;
+  --color-text-on-primary:   #FFFFFF;
+  --color-text-on-dark:      #E2E8F0;
+  --color-text-disabled:     #CBD5E1;
+  --color-text-placeholder:  #94A3B8;
+
+  /* ===== 功能色 ===== */
+  /* Success */
+  --color-success:           #10B981;
+  --color-success-hover:     #059669;
+  --color-success-bg:        #ECFDF5;
+  --color-success-text:      #065F46;
+  --color-success-border:    #A7F3D0;
+
+  /* Error / Danger */
+  --color-error:             #EF4444;
+  --color-error-hover:       #DC2626;
+  --color-error-bg:          #FEF2F2;
+  --color-error-text:        #991B1B;
+  --color-error-border:      #FECACA;
+
+  /* Warning */
+  --color-warning:           #F59E0B;
+  --color-warning-hover:     #D97706;
+  --color-warning-bg:        #FFFBEB;
+  --color-warning-text:      #92400E;
+  --color-warning-border:    #FDE68A;
+
+  /* Info */
+  --color-info:              #3B82C4;
+  --color-info-hover:        #2563A8;
+  --color-info-bg:           #EFF6FF;
+  --color-info-text:         #1E40AF;
+  --color-info-border:       #BFDBFE;
+
+  /* ===== 排版 ===== */
+  /* Font families */
+  --font-family:             -apple-system, "Segoe UI", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --font-family-mono:        "SF Mono", "Cascadia Code", "Fira Code", "JetBrains Mono", "Consolas", monospace;
+  --font-family-display:     -apple-system, "Segoe UI", "Noto Sans SC", sans-serif;
+
+  /* Font sizes */
+  --font-size-h1:            20px;
+  --font-size-h2:            16px;
+  --font-size-h3:            14px;
+  --font-size-body:          14px;
+  --font-size-caption:       12px;
+  --font-size-small:         11px;
+  --font-size-xs:            10px;
+  --font-size-lg:            16px;
+  --font-size-xl:            18px;
+  --font-size-2xl:           24px;
+  --font-size-code:          13px;
+
+  /* Font weights */
+  --font-weight-regular:     400;
+  --font-weight-medium:      500;
+  --font-weight-semibold:    600;
+  --font-weight-bold:        700;
+
+  /* Line heights */
+  --line-height-tight:       1.3;
+  --line-height-normal:      1.5;
+  --line-height-relaxed:     1.7;
+  --line-height-code:        1.6;
+
+  /* Letter spacing */
+  --letter-spacing-tight:    -0.01em;
+  --letter-spacing-normal:   0;
+  --letter-spacing-wide:     0.02em;
+
+  /* ===== 间距 ===== */
+  --spacing-xs:              4px;
+  --spacing-sm:              8px;
+  --spacing-md:              12px;
+  --spacing-lg:              16px;
+  --spacing-xl:              20px;
+  --spacing-2xl:             24px;
+  --spacing-3xl:             32px;
+  --spacing-4xl:             40px;
+  --spacing-5xl:             48px;
+  --spacing-6xl:             64px;
+  --spacing-page:            20px;
+  --spacing-section:         32px;
+
+  /* ===== 圆角 ===== */
+  --radius-none:             0;
+  --radius-xs:               2px;
+  --radius-sm:               4px;
+  --radius-md:               8px;
+  --radius-lg:               12px;
+  --radius-xl:               16px;
+  --radius-2xl:              20px;
+  --radius-full:             9999px;
+
+  /* ===== 阴影 ===== */
+  --shadow-none:             none;
+  --shadow-xs:               0 1px 2px rgba(0, 0, 0, 0.04);
+  --shadow-sm:               0 1px 2px rgba(0, 0, 0, 0.05);
+  --shadow-md:               0 4px 6px -1px rgba(0, 0, 0, 0.08);
+  --shadow-lg:               0 10px 15px -3px rgba(0, 0, 0, 0.1);
+  --shadow-xl:               0 20px 25px -5px rgba(0, 0, 0, 0.12);
+  --shadow-2xl:              0 25px 50px -12px rgba(0, 0, 0, 0.2);
+  --shadow-modal:            0 20px 25px -5px rgba(0, 0, 0, 0.15);
+  --shadow-focus:            0 0 0 3px rgba(37, 99, 168, 0.25);
+  --shadow-inner:            inset 0 2px 4px rgba(0, 0, 0, 0.06);
+
+  /* ===== 动画 ===== */
+  --duration-instant:        50ms;
+  --duration-fast:           150ms;
+  --duration-normal:         200ms;
+  --duration-slow:           300ms;
+  --duration-enter:          250ms;
+  --duration-exit:           200ms;
+  --duration-pulse:          1500ms;
+  --duration-skeleton:       2000ms;
+
+  --easing-default:          ease-in-out;
+  --easing-enter:            ease-out;
+  --easing-exit:             ease-in;
+  --easing-bounce:           cubic-bezier(0.68, -0.55, 0.27, 1.55);
+  --easing-smooth:           cubic-bezier(0.4, 0, 0.2, 1);
+
+  /* ===== 布局 ===== */
+  /* Sidebar */
+  --sidebar-left-width:      260px;
+  --sidebar-left-min:        200px;
+  --sidebar-left-max:        360px;
+  --sidebar-left-collapsed:  60px;
+  --sidebar-right-width:     320px;
+  --sidebar-right-min:       280px;
+  --sidebar-right-max:       480px;
+  --sidebar-right-collapsed: 0px;
+
+  /* Chat area */
+  --chat-max-width:          800px;
+  --chat-min-width:          320px;
+  --chat-padding-x:          24px;
+  --chat-padding-y:          16px;
+
+  /* Input area */
+  --input-max-height:        200px;
+  --input-min-height:        44px;
+  --input-padding-x:         16px;
+  --input-padding-y:         10px;
+  --input-border-radius:     12px;
+
+  /* Icons */
+  --icon-nav:                20px;
+  --icon-action:             16px;
+  --icon-sm:                 12px;
+  --icon-lg:                 24px;
+  --icon-xl:                 32px;
+  --min-click-target:        32px;
+
+  /* Header & Footer */
+  --header-height:           48px;
+  --titlebar-height:         32px;
+  --banner-height:           40px;
+  --footer-height:           60px;
+
+  /* ===== 消息气泡 ===== */
+  --bubble-user-bg:          #2563EB;
+  --bubble-user-color:       #FFFFFF;
+  --bubble-user-radius:      16px 16px 4px 16px;
+  --bubble-user-max-width:   75%;
+  --bubble-user-padding:     10px 14px;
+
+  --bubble-syha-bg:          #FFFFFF;
+  --bubble-syha-color:       #0F172A;
+  --bubble-syha-border:      #E2E8F0;
+  --bubble-syha-radius:      4px 16px 16px 16px;
+  --bubble-syha-max-width:   92%;
+  --bubble-syha-padding:     10px 14px;
+
+  --bubble-tool-bg:          #F8FAFC;
+  --bubble-tool-border:      #E2E8F0;
+  --bubble-tool-radius:      8px;
+  --bubble-tool-padding:     8px 12px;
+
+  --bubble-error-bg:         #FEF2F2;
+  --bubble-error-border:     #FECACA;
+
+  --bubble-gap:              16px;
+  --bubble-group-gap:        8px;
+
+  /* ===== 代码块 ===== */
+  --code-bg:                 #1E293B;
+  --code-text:               #E2E8F0;
+  --code-header-bg:          #0F172A;
+  --code-header-text:        #94A3B8;
+  --code-border:             #334155;
+  --code-radius:             8px;
+  --code-font-size:          13px;
+  --code-line-height:        1.6;
+  --code-padding:            16px;
+  --code-inline-bg:          #F1F5F9;
+  --code-inline-text:        #0F172A;
+  --code-inline-radius:      4px;
+  --code-inline-padding:     2px 6px;
+
+  /* ===== 滚动条 ===== */
+  --scrollbar-width:         6px;
+  --scrollbar-track:         transparent;
+  --scrollbar-thumb:         #CBD5E1;
+  --scrollbar-thumb-hover:   #94A3B8;
+  --scrollbar-radius:        3px;
+
+  /* ===== Z-index 层级 ===== */
+  --z-base:                  0;
+  --z-dropdown:              100;
+  --z-sticky:                200;
+  --z-overlay:               300;
+  --z-modal:                 400;
+  --z-popover:               500;
+  --z-tooltip:               600;
+  --z-toast:                 700;
+  --z-loading:               800;
+
+  /* ===== 响应式断点 ===== */
+  --breakpoint-sm:           640px;
+  --breakpoint-md:           768px;
+  --breakpoint-lg:           1024px;
+  --breakpoint-xl:           1280px;
+  --breakpoint-2xl:          1536px;
+
+  /* ===== 表单元素 ===== */
+  --input-bg:                #FFFFFF;
+  --input-border:            #E2E8F0;
+  --input-border-focus:      #2563A8;
+  --input-bg-disabled:       #F1F5F9;
+  --input-text:              #0F172A;
+  --input-placeholder:       #94A3B8;
+  --input-radius:            8px;
+
+  /* ===== 按钮 ===== */
+  --btn-primary-bg:          #2563A8;
+  --btn-primary-hover:       #1E4D8C;
+  --btn-primary-text:        #FFFFFF;
+  --btn-secondary-bg:        #F1F5F9;
+  --btn-secondary-hover:     #E2E8F0;
+  --btn-secondary-text:      #0F172A;
+  --btn-ghost-bg:            transparent;
+  --btn-ghost-hover:         #F1F5F9;
+  --btn-ghost-text:          #475569;
+  --btn-radius:              8px;
+  --btn-padding-sm:          4px 12px;
+  --btn-padding-md:          8px 16px;
+  --btn-padding-lg:          12px 24px;
+  --btn-font-size-sm:        12px;
+  --btn-font-size-md:        14px;
+  --btn-font-size-lg:        16px;
+}

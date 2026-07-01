@@ -1,0 +1,297 @@
+.message-syha-wrapper {
+  display: flex;
+  gap: var(--spacing-md);
+  margin-bottom: var(--bubble-gap);
+  animation: fadeIn 200ms ease-out;
+}
+
+.message-syha-avatar {
+  width: 28px;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  border-radius: var(--radius-full);
+  background: var(--color-primary-bg);
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.message-syha-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.message-syha-name {
+  font-size: var(--font-size-caption);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-primary);
+  margin-bottom: var(--spacing-xs);
+}
+
+.message-syha {
+  background: var(--bubble-syha-bg);
+  border: 1px solid var(--bubble-syha-border);
+  border-radius: var(--bubble-syha-radius);
+  padding: 8px 12px;
+  max-width: var(--bubble-syha-max-width);
+}
+
+.message-syha-text {
+  font-size: var(--font-size-body);
+  color: var(--color-text-primary);
+  line-height: var(--line-height-relaxed);
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+/* Final answer area — outside panels */
+.message-syha-answer {
+  margin-top: var(--spacing-md);
+  padding-top: var(--spacing-md);
+  border-top: 1px solid var(--color-border-light, #e5e7eb);
+}
+
+.message-syha-answer-label {
+  font-size: var(--font-size-caption);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-secondary);
+  margin-bottom: var(--spacing-sm);
+}
+
+/* Placeholder pulse animation */
+.syha-placeholder-pulse {
+  color: var(--color-text-tertiary);
+  animation: pulse-text 1.5s ease-in-out infinite;
+}
+@keyframes pulse-text {
+  0%, 100% { opacity: 0.4; }
+  50% { opacity: 1; }
+}
+
+.message-actions {
+  display: flex;
+  gap: var(--spacing-xs);
+  margin-top: var(--spacing-sm);
+  opacity: 0;
+  transition: opacity var(--duration-fast) var(--easing-default);
+}
+
+.message-syha-wrapper:hover .message-actions {
+  opacity: 1;
+}
+
+.message-user-wrapper:hover .message-actions {
+  opacity: 1;
+}
+
+.message-action-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-sm);
+  color: var(--color-text-tertiary);
+  transition: all var(--duration-fast) var(--easing-default);
+}
+
+.message-action-btn:hover {
+  background: var(--color-bg-hover);
+  color: var(--color-text-secondary);
+}
+
+/* ===== User message ===== */
+.message-user-wrapper {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: var(--bubble-gap);
+  animation: fadeIn 200ms ease-out;
+  gap: var(--spacing-xs);
+}
+
+.message-actions-right {
+  align-items: flex-end;
+  padding-bottom: 4px;
+}
+
+.message-user {
+  max-width: var(--bubble-user-max-width, 70%);
+  padding: var(--bubble-user-padding, 10px 14px);
+  background: var(--bubble-user-bg, #2563EB);
+  color: var(--bubble-user-color, #FFFFFF);
+  border-radius: var(--bubble-user-radius, 16px 16px 4px 16px);
+  font-size: var(--font-size-body);
+  line-height: var(--line-height-relaxed);
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  animation: slideInRight 200ms ease-out;
+  word-break: break-word;
+}
+
+@keyframes slideInRight {
+  from { opacity: 0; transform: translateX(12px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+
+/* ===== Phase Sections (dynamic execution phases) ===== */
+.syha-phase-panel {
+  margin-bottom: 4px;
+  border-radius: 5px;
+  overflow: hidden;
+  border: 1px solid #E2E8F0;
+  animation: phaseSlideIn 180ms ease-out;
+}
+
+.syha-phase-first {
+  margin-top: 0;
+}
+
+@keyframes phaseSlideIn {
+  from { opacity: 0; transform: translateY(-4px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.syha-phase-running {
+  animation: phaseSlideIn 180ms ease-out, phasePulse 2s ease-in-out infinite;
+  border-left: 2px solid #6366F1;
+}
+
+@keyframes phasePulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(99,102,241,0.15); }
+  50% { box-shadow: 0 0 0 3px rgba(99,102,241,0.05); }
+}
+
+.syha-phase-error {
+  border-left: 2px solid #DC2626 !important;
+}
+
+.syha-phase-header {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 8px;
+  cursor: pointer;
+  font-size: 11px;
+  user-select: none;
+  transition: background 0.12s;
+  min-height: 24px;
+}
+.syha-phase-header:hover {
+  background: rgba(0, 0, 0, 0.03);
+}
+
+.syha-phase-icon {
+  font-size: 12px;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.syha-phase-label {
+  font-weight: 600;
+  font-size: 10.5px;
+  white-space: nowrap;
+}
+
+.syha-phase-tooltag {
+  font-size: 8.5px;
+  font-weight: 600;
+  text-transform: uppercase;
+  background: rgba(0,0,0,0.06);
+  color: #64748B;
+  padding: 0.5px 4px;
+  border-radius: 2px;
+  max-width: 80px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.syha-phase-spinner {
+  animation: spin 1s linear infinite;
+  color: #6366F1;
+  flex-shrink: 0;
+}
+@keyframes spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.syha-phase-detail {
+  font-size: 9px;
+  color: #94A3B8;
+  font-family: monospace;
+  margin-left: auto;
+}
+
+.syha-phase-chevron {
+  color: #94A3B8;
+  display: flex;
+  flex-shrink: 0;
+}
+
+/* Phase body — limited to ~8 lines */
+.syha-phase-body {
+  padding: 5px 8px 6px;
+  border-top: 1px solid #F1F5F9;
+  max-height: 160px;
+  overflow-y: auto;
+}
+
+.syha-phase-text {
+  font-size: 11.5px;
+  color: #475569;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.syha-phase-text p { margin: 0 0 3px; }
+.syha-phase-text p:last-child { margin-bottom: 0; }
+.syha-phase-text pre {
+  margin: 3px 0;
+  padding: 4px 6px;
+  border-radius: 3px;
+  font-size: 10px;
+  max-height: 80px;
+  overflow: auto;
+  background: #1E293B;
+  color: #E2E8F0;
+}
+.syha-phase-text code {
+  font-size: 10px;
+  background: rgba(0,0,0,0.05);
+  padding: 1px 3px;
+  border-radius: 2px;
+}
+
+/* Tool preview in expanded phase */
+.syha-phase-tool-preview,
+.syha-phase-tool-output-preview {
+  margin-top: 3px;
+  font-size: 9.5px;
+}
+.syha-phase-tool-preview code,
+.syha-phase-tool-output-preview code {
+  display: block;
+  margin-top: 1px;
+  padding: 2px 4px;
+  font-size: 9px;
+  font-family: monospace;
+  background: #F1F5F9;
+  border-radius: 2px;
+  white-space: pre-wrap;
+  word-break: break-all;
+  max-height: 48px;
+  overflow-y: auto;
+  color: #334155;
+}
+.syha-phase-tool-output-preview code {
+  background: #F0FDF4;
+  color: #166534;
+}
+.syha-phase-tool-label {
+  font-weight: 600;
+  color: #64748B;
+  font-size: 9px;
+}

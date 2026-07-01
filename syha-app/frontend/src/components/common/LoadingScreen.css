@@ -1,0 +1,61 @@
+.loading-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, #1E4D8C 0%, #2563A8 100%);
+  color: #FFFFFF;
+}
+
+.loading-logo {
+  font-size: 64px;
+  margin-bottom: var(--spacing-lg);
+  animation: pulse 1500ms ease-in-out infinite;
+}
+
+.loading-title {
+  font-size: var(--font-size-h1);
+  font-weight: var(--font-weight-semibold);
+  margin-bottom: var(--spacing-3xl);
+}
+
+.loading-bar-wrapper {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-md);
+  margin-bottom: var(--spacing-lg);
+}
+
+.loading-bar {
+  width: 240px;
+  height: 4px;
+  background: rgba(255, 255, 255, 0.2);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.loading-bar-fill {
+  height: 100%;
+  background: #FFFFFF;
+  border-radius: 2px;
+  transition: width 30ms linear;
+}
+
+.loading-percent {
+  font-size: var(--font-size-caption);
+  opacity: 0.9;
+}
+
+.loading-status {
+  font-size: var(--font-size-body);
+  opacity: 0.9;
+  margin-bottom: var(--spacing-xs);
+}
+
+.loading-sub {
+  font-size: var(--font-size-caption);
+  opacity: 0.6;
+}

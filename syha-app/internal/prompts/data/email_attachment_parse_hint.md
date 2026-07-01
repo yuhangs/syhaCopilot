@@ -1,0 +1,1 @@
+提示: 对 .docx/.xlsx/.pptx/.pdf 文件，可使用 file_parse 工具解析其内容。
