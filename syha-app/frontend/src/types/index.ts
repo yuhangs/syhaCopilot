@@ -209,6 +209,8 @@ export interface ProxyConfig {
 export interface AgentSettings {
   max_iterations: number;
   max_replan_rounds: number;
+  max_browser_iterations: number;
+  max_email_iterations: number;
   max_tokens_per_session: number;
   timeout_seconds: number;
   repetition_limit: number;

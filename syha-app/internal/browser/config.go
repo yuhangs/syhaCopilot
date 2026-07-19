@@ -19,6 +19,12 @@ type Config struct {
 
 	// Stealth / anti-detection
 	StealthMode bool `json:"stealth_mode"` // inject stealth scripts
+
+	// Proxy — for accessing internal networks behind a corporate proxy
+	ProxyURL      string `json:"proxy_url"`
+	ProxyUsername string `json:"proxy_username"`
+	ProxyPassword string `json:"proxy_password"`
+	NoProxy       string `json:"no_proxy"`
 }
 
 // DefaultConfig returns sensible defaults.

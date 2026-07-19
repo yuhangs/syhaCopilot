@@ -22,6 +22,7 @@ import (
 	"github.com/syha/syha-app/internal/config"
 	"github.com/syha/syha-app/internal/db"
 	"github.com/syha/syha-app/internal/logging"
+	"github.com/syha/syha-app/internal/util"
 )
 
 //go:embed all:frontend/dist
@@ -32,31 +33,28 @@ func main() {
 	appStartTime := time.Now()
 
 	// ----------------------------------------------------------
-	// Stage 0: Setup logging to files in logs/ subdirectory
+	// Stage 0: Resolve application root directory for cross-platform
+	// consistency. On macOS, if running inside a .app bundle, this
+	// resolves to the .app's parent so that logs/, syha-data/, and
+	// plugins/ live alongside the .app rather than inside it.
 	// ----------------------------------------------------------
-	exePath, err := os.Executable()
-	var exeDir string
-	if err == nil {
-		exeDir = filepath.Dir(exePath)
-	} else {
-		exeDir, _ = os.Getwd()
-	}
+	appDir := util.AppRootDir()
 
-	logDir := filepath.Join(exeDir, "logs")
+	logDir := filepath.Join(appDir, "logs")
 	if err := os.MkdirAll(logDir, 0755); err != nil {
 		log.Printf("[SYHA-WARN] Cannot create log directory: %v", err)
 	}
 
 	// Structured JSON logger — the single source of truth for all app logging.
 	syhaLogger := logging.InitLogger(logDir)
-	syhaLogger.Info("syha starting", "exe_dir", exeDir, "log_dir", logDir)
+	syhaLogger.Info("syha starting", "app_dir", appDir, "log_dir", logDir)
 
 	// ----------------------------------------------------------
 	// Stage 1: Determine data & config directories
 	// syha-data lives in the same directory as the executable,
 	// following LangChain's convention of local workspace data.
 	// ----------------------------------------------------------
-	dataRoot := filepath.Join(exeDir, "syha-data")
+	dataRoot := filepath.Join(appDir, "syha-data")
 	dataDir := filepath.Join(dataRoot, "data")
 	configDir := filepath.Join(dataRoot, "config")
 	skillsDir := filepath.Join(dataRoot, "skills")
@@ -67,7 +65,7 @@ func main() {
 
 	syhaLogger.Info("data directories configured",
 		"data_root", dataRoot,
-		"exe_dir", exeDir,
+		"app_dir", appDir,
 	)
 
 	// Ensure directories exist
@@ -75,6 +73,26 @@ func main() {
 		if err := os.MkdirAll(dir, 0755); err != nil {
 			syhaLogger.Warn("cannot create directory", "path", dir, "error", err)
 		}
+	}
+
+	// Configure Playwright to use bundled runtime dependencies from plugins/ directory.
+	// This avoids downloading ~290MB (driver + Chromium) on first run, making the app
+	// truly portable / "plug and play".
+	pluginsDir := filepath.Join(appDir, "plugins")
+	if info, err := os.Stat(pluginsDir); err == nil && info.IsDir() {
+		// Use bundled Chromium browser binaries
+		os.Setenv("PLAYWRIGHT_BROWSERS_PATH", pluginsDir)
+		// Use bundled Playwright driver (Node.js + JS CLI) under plugins/driver/
+		driverDir := filepath.Join(pluginsDir, "driver")
+		os.Setenv("PLAYWRIGHT_DRIVER_PATH", driverDir)
+		syhaLogger.Info("playwright runtime configured",
+			"browsers_path", pluginsDir,
+			"driver_path", driverDir,
+		)
+	} else {
+		syhaLogger.Info("playwright plugins not found, will use default cache",
+			"checked_path", pluginsDir,
+		)
 	}
 
 	// ----------------------------------------------------------

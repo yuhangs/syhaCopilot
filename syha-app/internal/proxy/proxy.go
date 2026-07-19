@@ -236,6 +236,21 @@ func (m *Manager) IsEnabled() bool {
 	return m.cfg.Enabled && m.cfg.URL != ""
 }
 
+// ProxyURL returns the proxy URL string with embedded credentials for use
+// by systems that accept proxy URL strings (e.g. Playwright Chromium context).
+func (m *Manager) ProxyURL() (string, error) {
+	u, err := m.proxyURL()
+	if err != nil || u == nil {
+		return "", err
+	}
+	return u.String(), nil
+}
+
+// NoProxy returns the NO_PROXY bypass list.
+func (m *Manager) NoProxy() string {
+	return m.cfg.NoProxy
+}
+
 // Username returns the proxy authentication username.
 func (m *Manager) Username() string {
 	return m.cfg.Username

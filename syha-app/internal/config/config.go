@@ -77,7 +77,13 @@ type AgentConfig struct {
 	// MaxReplanRounds limits how many times the orchestrator replans and
 	// re-executes workers after a failed reflection. Default 0 = 3 (auto).
 	// Set to 0 in config to use default; set to 1 to disable replanning.
-	MaxReplanRounds         int     `json:"max_replan_rounds"`
+	MaxReplanRounds int `json:"max_replan_rounds"`
+	// MaxBrowserIterations limits tool-calling rounds in the browser fast path.
+	// Default 0 = 8 (auto). Tasks that need more rounds fall through to normal agent.
+	MaxBrowserIterations int `json:"max_browser_iterations"`
+	// MaxEmailIterations limits tool-calling rounds in the email fast path.
+	// Default 0 = 10 (auto).
+	MaxEmailIterations int `json:"max_email_iterations"`
 }
 
 // SecurityConfig holds security and audit settings.
@@ -215,7 +221,7 @@ func DefaultConfig() *Config {
 		Email: EmailConfig{
 			Enabled:           false,
 			Protocol:          "pop3",
-			ReceiveServer:     "mail.com.cn",
+			ReceiveServer:     "cpicmail.cpic.com.cn",
 			ReceivePort:       110,
 			ReceiveTLS:        false,
 			SMTPPort:          25,

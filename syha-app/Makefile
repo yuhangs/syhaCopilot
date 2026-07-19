@@ -7,6 +7,9 @@ APP_NAME = syha
 # Build output directory
 BUILD_DIR = build
 
+# Plugins directory (bundled runtime dependencies: Chromium, etc.)
+PLUGINS_DIR = plugins
+
 # ============================================================
 # Mirror / Proxy Configuration
 # ============================================================
@@ -84,6 +87,15 @@ build: install-frontend
 		$(MAKE) build-frontend-sync; \
 		go build -tags "$(WAILS_TAGS)" -ldflags "$(WAILS_LDFLAGS)" -o $(BINARY) ./cmd/syha; \
 	fi
+	@if [ -d "$(PLUGINS_DIR)" ] && [ "$$(ls -A $(PLUGINS_DIR) 2>/dev/null)" ]; then \
+		echo "  Bundling plugins..."; \
+		PLUGIN_TARGET="build/bin/plugins"; \
+		rm -rf "$$PLUGIN_TARGET" 2>/dev/null || true; \
+		cp -r $(PLUGINS_DIR) "$$PLUGIN_TARGET"; \
+		echo "  Plugins bundled to $$PLUGIN_TARGET"; \
+	else \
+		echo "  No plugins to bundle (run 'make download-plugins' first)"; \
+	fi
 	@echo "Build complete: $(BINARY)"
 
 # ============================================================
@@ -136,10 +148,37 @@ clean:
 	$(RMDIR) frontend\dist 2>/dev/null || true
 	$(RMDIR) frontend\node_modules 2>/dev/null || true
 	$(RMDIR) cmd\syha\frontend 2>/dev/null || true
+	@echo "Note: plugins/ directory preserved (re-download with 'make download-plugins')"
 
 # ============================================================
-# Go dependency management
+# Download runtime plugins (Chromium + Playwright driver)
 # ============================================================
+DRIVER_DIR = $(PLUGINS_DIR)/driver
+
+# Playwright driver version (must match playwright-go version in go.mod).
+# playwright-go v0.5700.1  -->  driver v1.57.0  -->  chromium-1200
+PW_DRIVER_VER = 1.57.0
+
+download-plugins:
+	@echo "=== Step 1: Download Chromium browser (Playwright $(PW_DRIVER_VER)) ==="
+	@$(MKDIR) $(PLUGINS_DIR)
+	@# IMPORTANT: Must use the SAME Playwright version as the driver (v1.57.0),
+	@# otherwise the browser version (e.g. chromium-1200 vs chromium-1228) won't match.
+	@PLAYWRIGHT_BROWSERS_PATH=../$(PLUGINS_DIR) \
+		PLAYWRIGHT_DOWNLOAD_MIRROR=https://npmmirror.com/mirrors/playwright \
+		npx playwright@$(PW_DRIVER_VER) install chromium
+	@echo "Chromium ($(PW_DRIVER_VER)) downloaded to $(PLUGINS_DIR)/"
+	@echo ""
+	@echo "=== Step 2: Download Playwright driver (Node.js + CLI) ==="
+	@export PLAYWRIGHT_DOWNLOAD_HOST=https://npmmirror.com/mirrors/playwright && \
+		export PLAYWRIGHT_DRIVER_PATH=$(DRIVER_DIR) && \
+		$(MKDIR) $(DRIVER_DIR) && \
+		cd $(PROJECT_DIR) && \
+		go run github.com/playwright-community/playwright-go/cmd/playwright@v0.5700.1 --version
+	@echo "Driver downloaded to $(DRIVER_DIR)/"
+	@echo ""
+	@echo "=== $(PLUGINS_DIR) contents ==="
+	@du -sh $(PLUGINS_DIR)/
 go-mod-tidy:
 	@echo "Running go mod tidy..."
 	go mod tidy

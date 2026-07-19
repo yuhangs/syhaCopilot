@@ -1,0 +1,1 @@
+⛔ **提前终止**：前 {{consecFailures}} 个 Worker 全部因"模型未调用任何工具"而失败，当前模型可能不支持 function calling。剩余 {{remaining}} 个 Worker 已跳过。

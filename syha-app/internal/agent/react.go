@@ -295,7 +295,7 @@ func (a *ReactAgent) runWithIterationLimit(
 	toolDefs []llms.Tool,
 	nameToTool map[string]tools.Tool,
 ) (State, error) {
-	callHistory := make(map[string]int)
+	execSteps := make([]execStep, 0, maxIterations*2)
 	deniedTargets := make(map[string]bool)
 	repLimit := a.config.RepetitionLimit
 	if repLimit <= 0 {
@@ -303,6 +303,11 @@ func (a *ReactAgent) runWithIterationLimit(
 	}
 
 	for iter := 0; iter < maxIterations; iter++ {
+		select {
+		case <-ctx.Done():
+			return State{}, ctx.Err()
+		default:
+		}
 		// Emit iteration trace
 		if onTrace != nil {
 			onTrace(NewTrace(sessionID, TracePhaseIteration, false).
@@ -318,10 +323,10 @@ func (a *ReactAgent) runWithIterationLimit(
 
 		// Approach-limit hint
 		if iter >= maxIterations-2 {
-			hintMsg := fmt.Sprintf(
-				"[SYSTEM NOTE] You are at iteration %d of %d. MUST provide final text answer NOW. Do NOT call tools.",
-				iter+1, maxIterations,
-			)
+			hintMsg := prompts.MustRender("approach_limit_hint_react.template.md", map[string]string{
+				"iteration":     fmt.Sprintf("%d", iter+1),
+				"maxIterations": fmt.Sprintf("%d", maxIterations),
+			})
 			state.Messages = append(state.Messages, llms.TextParts(llms.ChatMessageTypeHuman, hintMsg))
 		}
 
@@ -365,34 +370,7 @@ func (a *ReactAgent) runWithIterationLimit(
 			return state, nil
 		}
 
-		// Repetition detection
-		repetitionDetected := false
-		for _, p := range lastMsg.Parts {
-			if tc, ok := p.(llms.ToolCall); ok {
-				cs := callSummary{tool: tc.FunctionCall.Name, input: tc.FunctionCall.Arguments}
-				key := cs.String()
-				callHistory[key]++
-				if callHistory[key] > repLimit {
-					repetitionDetected = true
-				}
-			}
-		}
-
-		if repetitionDetected {
-			logging.L().Warn("react_agent_repetition",
-				"session_id", sessionID,
-				"iteration", iter+1,
-			)
-			nag := "[系统指令] 你一直在重复调用相同工具，请立即停止并给出最佳答案。"
-			state.Messages = append(state.Messages, llms.TextParts(llms.ChatMessageTypeHuman, nag))
-			if onTrace != nil {
-				onTrace(NewTrace(sessionID, TracePhaseRepetition, false).
-					setContent("Repetition detected — injected stop hint"))
-			}
-			continue
-		}
-
-		// Check ALL proposed tool calls against previously DENIED targets
+		// Denial check (pre-execution)
 		denialDetected := false
 		for _, p := range lastMsg.Parts {
 			if tc, ok := p.(llms.ToolCall); ok {
@@ -450,9 +428,57 @@ func (a *ReactAgent) runWithIterationLimit(
 		}
 
 		// Execute tools
+		msgBeforeTools := len(state.Messages)
 		state, err = runnable.graph.nodes["tools"](ctx, state)
 		if err != nil {
 			return state, err
+		}
+
+		// Collect tool outputs for loop detection
+		for _, p := range lastMsg.Parts {
+			if tc, ok := p.(llms.ToolCall); ok {
+				for j := msgBeforeTools; j < len(state.Messages); j++ {
+					tr := state.Messages[j]
+					if tr.Role != llms.ChatMessageTypeTool {
+						continue
+					}
+					for _, tp := range tr.Parts {
+						if tcr, ok := tp.(llms.ToolCallResponse); ok {
+							if tcr.ToolCallID == tc.ID {
+								execSteps = append(execSteps, execStep{
+									tool:   tc.FunctionCall.Name,
+									input:  tc.FunctionCall.Arguments,
+									output: execStepFingerprint(tcr.Content, 200),
+								})
+								break
+							}
+						}
+					}
+				}
+			}
+		}
+
+		// Loop detection: check execution history for repeating cycles with
+		// identical inputs AND outputs.
+		if cycleLen, loop := detectExecLoop(execSteps); loop {
+			cycles := len(execSteps) / cycleLen
+			if cycles >= repLimit {
+				logging.L().Warn("react_agent_exec_loop_detected",
+					"session_id", sessionID,
+					"cycle_len", cycleLen,
+					"cycles", cycles,
+					"rep_limit", repLimit,
+				)
+				// Truncate to before the assistant(tool_calls) that triggered
+				// this iteration, so the post-loop final LLM call sees a clean
+				// history.
+				state.Messages = state.Messages[:msgBeforeTools]
+				if onTrace != nil {
+					onTrace(NewTrace(sessionID, TracePhaseRepetition, false).
+						setContent("Execution loop detected — terminating iteration"))
+				}
+				break
+			}
 		}
 
 		// Scan tool responses for USER REJECTED / SECURITY BLOCKED and record denied targets

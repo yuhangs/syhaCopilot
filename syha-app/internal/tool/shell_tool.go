@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"os/exec"
 	"strings"
-	"syscall"
 	"time"
 
 	"github.com/tmc/langchaingo/tools"
@@ -51,7 +50,7 @@ func (t *ShellExecTool) Call(ctx context.Context, input string) (string, error) 
 	defer cancel()
 
 	exe := exec.CommandContext(ctx2, "cmd", "/c", cmd)
-	exe.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
+	exe.SysProcAttr = newSysProcAttr()
 
 	output, err := exe.CombinedOutput()
 	if err != nil {

@@ -10,8 +10,6 @@ interface ConfirmDialogProps {
   onApprove: () => void;
   /** Deny the operation */
   onDeny: () => void;
-  /** Seconds remaining before auto-deny (0 = no countdown or already expired) */
-  remainingSeconds: number;
 }
 
 /** Truncate a string for display, showing full length on hover */
@@ -45,7 +43,6 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
   req,
   onApprove,
   onDeny,
-  remainingSeconds,
 }) => {
   const handleKeyDown = useCallback((e: KeyboardEvent) => {
     if (e.key === 'Escape') {
@@ -102,13 +99,7 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
         </div>
 
         <div className="confirm-footer">
-          <div className="confirm-footer-info">
-            {remainingSeconds > 0 && (
-              <span className="confirm-timer">
-                {remainingSeconds}s 后自动拒绝
-              </span>
-            )}
-          </div>
+          <div className="confirm-footer-info" />
           <div className="confirm-footer-actions">
             <button className="confirm-btn confirm-btn-deny" onClick={onDeny}>
               <X size={14} /> 拒绝

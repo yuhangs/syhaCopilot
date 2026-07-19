@@ -160,16 +160,11 @@ func (s *SupervisorAgent) Run(
 		)
 		emitStatus(StatusCompleted, "模型不支持工具调用，任务无法执行")
 		if onStreamToken != nil {
-			onStreamToken("\n\n---\n❌ **无法执行任务**\n\n当前模型**不支持 Function Calling（工具调用）**。\n\n" +
-				fcNote + "\n\n" +
-				"💡 **建议**：请在设置中切换到一个支持工具调用的模型，例如：\n" +
-				"- deepseek-v4-flash\n" +
-				"- GPT-4o / GPT-4\n" +
-				"- Claude 3.5 Sonnet\n" +
-				"- Qwen2.5-72B（非 qwen3_32b 版本）\n\n" +
-				"当前模型仅返回文本，无法执行浏览器操作、文件操作等需要工具调用的任务。\n")
+			onStreamToken(prompts.MustRender("output_no_fc.template.md", map[string]string{
+				"fcNote": fcNote,
+			}))
 		}
-		return "当前模型不支持工具调用（Function Calling）。请切换到支持工具调用的模型（如 deepseek-v4、GPT-4o 等）后重试。", nil
+		return prompts.MustLoad("output_no_fc_return.md"), nil
 	}
 
 	// --- Email task fast path ---
@@ -185,7 +180,7 @@ func (s *SupervisorAgent) Run(
 		)
 		emitStatus(StatusInitializing, "检测到邮件任务，启用邮件管线...")
 		if onStreamToken != nil {
-			onStreamToken("\n📧 **邮件任务管线** — 按搜索→获取→附件→总结流程处理...\n")
+			onStreamToken(prompts.MustLoad("output_email_pipeline.md"))
 		}
 		return s.runEmailFastPath(ctx, sessionID, userInput, toolList, toolDefs, nameToTool,
 			conversationHistory, onStreamToken, onThink, onStatus, onTrace,
@@ -203,7 +198,7 @@ func (s *SupervisorAgent) Run(
 		)
 		emitStatus(StatusInitializing, "检测到浏览器任务，启用极速通道...")
 		if onStreamToken != nil {
-			onStreamToken("\n⚡ **浏览器任务极速通道** — 自动扫描页面状态...\n")
+			onStreamToken(prompts.MustLoad("output_browser_fast.md"))
 		}
 		return s.runBrowserFastPath(ctx, sessionID, userInput, toolList, toolDefs, nameToTool,
 			conversationHistory, onStreamToken, onThink, onStatus, onTrace,
@@ -215,18 +210,26 @@ func (s *SupervisorAgent) Run(
 	var replanIter int
 
 	for replanIter = 0; replanIter < maxReplan; replanIter++ {
+		select {
+		case <-ctx.Done():
+			return "", ctx.Err()
+		default:
+		}
 		state.Meta[metaKeyReplanIter] = replanIter
 
 		// --- PHASE 1: PLAN ---
 		if replanIter > 0 {
 			emitStatus(StatusReplanning, fmt.Sprintf("反思未通过，重新规划 (第%d/%d次)...", replanIter+1, maxReplan))
 			if onStreamToken != nil {
-				onStreamToken(fmt.Sprintf("\n---\n🔄 **质量改进** — 重新规划执行 (第%d/%d次)...\n\n", replanIter+1, maxReplan))
+				onStreamToken(prompts.MustRender("output_replan_phase.template.md", map[string]string{
+					"iteration": fmt.Sprintf("%d", replanIter+1),
+					"maxReplan": fmt.Sprintf("%d", maxReplan),
+				}))
 			}
 		} else {
 			emitStatus(StatusPlanning, "正在分析需求，制定执行计划...")
 			if onStreamToken != nil {
-				onStreamToken("\n\n---\n🔍 **任务分析阶段** — 拆解需求...\n")
+				onStreamToken(prompts.MustLoad("output_analysis_phase.md"))
 			}
 		}
 
@@ -243,7 +246,10 @@ func (s *SupervisorAgent) Run(
 		}
 		if onStreamToken != nil {
 			var sb strings.Builder
-			sb.WriteString(fmt.Sprintf("📋 **执行计划** — %d 个子任务：\n", len(plan)))
+			sb.WriteString(prompts.MustRender("output_plan_header.template.md", map[string]string{
+				"numTasks": fmt.Sprintf("%d", len(plan)),
+			}))
+			sb.WriteString("\n")
 			for i, t := range plan {
 				sb.WriteString(fmt.Sprintf("  %d. **%s**：%s\n", i+1, t.Role, t.Description))
 			}
@@ -264,6 +270,11 @@ func (s *SupervisorAgent) Run(
 		const maxConsecNoToolFailures = 3
 
 		for idx, task := range plan {
+			select {
+			case <-ctx.Done():
+				return "", ctx.Err()
+			default:
+			}
 			if onTrace != nil {
 				onTrace(NewTrace(sessionID, TracePhaseWorkerDispatch, true).
 					setWorkerID(task.ID).setWorkerRole(task.Role).
@@ -274,11 +285,10 @@ func (s *SupervisorAgent) Run(
 			// calling any tool, the model likely can't function-call. Don't burn
 			// more tokens on workers that will just hallucinate.
 			if consecNoToolFailures >= maxConsecNoToolFailures {
-				skipMsg := fmt.Sprintf(
-					"⛔ **提前终止**：前 %d 个 Worker 全部因\"模型未调用任何工具\"而失败，"+
-						"当前模型可能不支持 function calling。剩余 %d 个 Worker 已跳过。",
-					maxConsecNoToolFailures, len(plan)-(idx),
-				)
+				skipMsg := prompts.MustRender("output_early_termination.template.md", map[string]string{
+					"consecFailures": fmt.Sprintf("%d", maxConsecNoToolFailures),
+					"remaining":      fmt.Sprintf("%d", len(plan)-(idx)),
+				})
 				if onStreamToken != nil {
 					onStreamToken("\n" + skipMsg + "\n")
 				}
@@ -290,15 +300,21 @@ func (s *SupervisorAgent) Run(
 				workerResults[task.ID] = skipMsg
 				// Mark remaining workers as skipped too
 				for _, remaining := range plan[idx+1:] {
-					workerResults[remaining.ID] = fmt.Sprintf(
-						"Worker 被跳过：前 %d 个 Worker 全部因模型未调用工具而失败", consecNoToolFailures)
+					workerResults[remaining.ID] = prompts.MustRender("output_worker_skipped.template.md", map[string]string{
+						"consecFailures": fmt.Sprintf("%d", consecNoToolFailures),
+					})
 				}
 				break
 			}
 
 			emitStatus(StatusWorkerRunning, fmt.Sprintf("[%d/%d] %s 执行中...", idx+1, len(plan), task.Role))
 			if onStreamToken != nil {
-				onStreamToken(fmt.Sprintf("\n---\n⚙️ **[%d/%d] %s** 开始执行：%s\n", idx+1, len(plan), task.Role, task.Description))
+				onStreamToken(prompts.MustRender("output_worker_start.template.md", map[string]string{
+					"index":       fmt.Sprintf("%d", idx+1),
+					"total":       fmt.Sprintf("%d", len(plan)),
+					"role":        task.Role,
+					"description": task.Description,
+				}))
 			}
 
 			// Build previous context
@@ -380,7 +396,12 @@ func (s *SupervisorAgent) Run(
 			)
 
 			if onStreamToken != nil {
-				onStreamToken(fmt.Sprintf("✅ **[%d/%d] %s** 完成（%ds）\n", idx+1, len(plan), task.Role, dur/1000))
+				onStreamToken(prompts.MustRender("output_worker_done.template.md", map[string]string{
+					"index":    fmt.Sprintf("%d", idx+1),
+					"total":    fmt.Sprintf("%d", len(plan)),
+					"role":     task.Role,
+					"duration": fmt.Sprintf("%d", dur/1000),
+				}))
 			}
 		}
 
@@ -389,7 +410,7 @@ func (s *SupervisorAgent) Run(
 		// --- PHASE 3: REFLECTION ---
 		emitStatus(StatusReflecting, "正在评估结果...")
 		if onStreamToken != nil {
-			onStreamToken("\n---\n📊 **质量评估阶段** — 检查结果充分性...\n")
+			onStreamToken(prompts.MustLoad("output_reflection_phase.md"))
 		}
 
 		reflection, needsReplan := s.runReflection(ctx, userInput, plan, workerResults, workerToolCallSummaries, onTrace, sessionID)
@@ -430,10 +451,9 @@ func (s *SupervisorAgent) Run(
 		)
 		emitStatus(StatusSynthesizing, "重规划次数已达上限，综合现有结果...")
 		if onStreamToken != nil {
-			onStreamToken(fmt.Sprintf(
-				"\n---\n⚠️ **重规划次数已达上限**（%d次）— 基于当前结果综合回答\n\n",
-				maxReplan,
-			))
+			onStreamToken(prompts.MustRender("output_replan_exhausted.template.md", map[string]string{
+				"maxReplan": fmt.Sprintf("%d", maxReplan),
+			}))
 		}
 	}
 
@@ -452,9 +472,9 @@ func (s *SupervisorAgent) Run(
 		)
 		emitStatus(StatusCompleted, "所有Worker均执行失败，任务无法完成")
 		if onStreamToken != nil {
-			onStreamToken("\n\n---\n❌ **任务无法完成**\n\n" + failSummary +
-				"\n\n💡 **建议**：当前模型可能不支持 Function Calling（浏览器/文件操作需要此能力）。" +
-				"请在设置中切换到支持工具调用的模型（如 deepseek-v4、GPT-4 等）。\n")
+			onStreamToken(prompts.MustRender("output_all_workers_failed.template.md", map[string]string{
+				"failSummary": failSummary,
+			}))
 		}
 		return failSummary, nil
 	}
@@ -462,7 +482,7 @@ func (s *SupervisorAgent) Run(
 	// --- PHASE 4: SYNTHESIS ---
 	emitStatus(StatusSynthesizing, "正在综合生成最终回答...")
 	if onStreamToken != nil {
-		onStreamToken("\n---\n📝 **综合回答阶段** — 整合所有结果...\n\n")
+		onStreamToken(prompts.MustLoad("output_synthesis_phase.md"))
 	}
 
 	// plan and workerResults already extracted in the guard above
@@ -564,13 +584,9 @@ func (s *SupervisorAgent) runWorker(
 		for t := range *deniedTargets {
 			targets = append(targets, t)
 		}
-		workerSystemPrompt += fmt.Sprintf(
-			"\n\n## ⛔ 永久封锁规则（不可试探、不可绕过）\n"+
-				"以下操作已被用户明确拒绝或安全策略阻止。你**绝对不可以**尝试实现相同的任务目标，"+
-				"也不可以通过其他工具或方法变相绕过。请向用户说明该操作被阻止，并跳过此子任务。\n"+
-				"拒绝列表：%s",
-			strings.Join(targets, "、"),
-		)
+		workerSystemPrompt += prompts.MustRender("permanent_block_rules.template.md", map[string]string{
+			"targetList": strings.Join(targets, "、"),
+		})
 		logging.L().Info("supervisor_worker_denied_context",
 			"session_id", sessionID,
 			"worker_id", task.ID,
@@ -689,12 +705,7 @@ func (s *SupervisorAgent) runReflection(
 			}
 		}
 		if !hasAttachmentCall {
-			attachmentCheckSection = `
-## 🔺 邮件附件任务强制评估规则：
-用户要求获取/解读邮件附件内容，但**工具调用证据显示没有 Worker 调用 email_get_attachment 或 email_get_all_attachments**！
-email_get_message 只返回附件的文件名和大小，不返回附件文件的实际内容。
-没有调用附件下载工具 = 附件内容完全未获取 → 必须判定 **sufficient: false**！
-这是硬性规则，不因 Worker 文本中提到"附件列表"而放松。`
+			attachmentCheckSection = prompts.MustLoad("reflection_email_attachment_check.md")
 		}
 	}
 
@@ -722,12 +733,7 @@ email_get_message 只返回附件的文件名和大小，不返回附件文件�
 				}
 			}
 			if emptyParseDetected {
-				fileParseCheckSection = `
-## 🔺 文件解析失败检测规则：
-Worker 调用了 file_parse 工具，但返回结果显示"文档为空或无法提取文本内容"。
-然而该 Worker **没有使用 code_exec 工具作为兜底方案**自行编写 Python 代码解析文件！
-内置工具失败时，应该用 code_exec 编写 Python 脚本直接解析（openpyxl解析xlsx，python-docx解析docx等）。
-file_parse 失败 + 未使用 code_exec 兜底 = 文件内容未真正获取 → 必须判定 **sufficient: false**！`
+				fileParseCheckSection = prompts.MustLoad("reflection_file_parse_fallback.md")
 			}
 		}
 	}
@@ -735,13 +741,7 @@ file_parse 失败 + 未使用 code_exec 兜底 = 文件内容未真正获取 →
 	// 🔧 浏览器上传任务特殊证据说明
 	uploadEvidenceSection := ""
 	if isUploadTask {
-		uploadEvidenceSection = `
-## 🔺 浏览器上传任务专门评估规则：
-- **browser_upload 工具自带页面验证**：该工具在上传后会检查页面上的上传抽屉/文件列表，确认文件状态（如"已完成"）。工具返回 status: "uploaded" 即为上传成功的确凿证据。
-- **结果验证员的页面检查可能产生假阴性**：不同网站的 DOM 结构不同，结果验证员使用的 CSS 选择器（如 [class*="file-item"]）可能不匹配该网站的实际情况。验证员报告"找不到文件"不代表上传失败，只是选择器不匹配。
-- **判定标准**：只要 browser_upload 被调用且返回 uploaded，同时上传操作员的文本声称成功 → 判定为 sufficient。不要因为结果验证员报告"未找到"而推翻 browser_upload 的确凿证据。
-- **如果质疑上传失败**：请明确指出具体哪一个 browser_upload 调用返回了失败状态，而不是根据验证员的间接报告推断。
-`
+		uploadEvidenceSection = prompts.MustLoad("reflection_browser_upload_evidence.md")
 	}
 
 	// 🔧 目录清空 vs 删除检测：用户说"清空目录内容"但 Worker 删除了目录本身
@@ -751,11 +751,7 @@ file_parse 失败 + 未使用 code_exec 兜底 = 文件内容未真正获取 →
 		strings.Contains(lowerInput, "里面") || strings.Contains(lowerInput, "内容") {
 		for _, r := range workerResults {
 			if strings.Contains(r, "删除目录") && strings.Contains(r, "及其所有") {
-				dirClearCheckSection = `
-## 🔺 目录清空 vs 删除检测规则：
-用户要求"清空/清除/清理"目录**内容**（保留目录本身），但 Worker 结果中明确提到"删除目录...及其所有子目录和文件"——这说明整个目录被删除了，而不只是清空内容！
-用户要的是"目录还在，里面的东西没了"，实际结果是"目录本身也没了"。
-语义完全不符 → 必须判定 **sufficient: false**！`
+				dirClearCheckSection = prompts.MustLoad("reflection_dir_clear_vs_delete.md")
 				break
 			}
 		}
@@ -775,7 +771,7 @@ file_parse 失败 + 未使用 code_exec 兜底 = 文件内容未真正获取 →
 	}
 
 	messages := []llms.MessageContent{
-		llms.TextParts(llms.ChatMessageTypeSystem, "严谨的质量评估专家。只回复 JSON。"),
+		llms.TextParts(llms.ChatMessageTypeSystem, prompts.MustLoad("reflection_system_role.md")),
 		llms.TextParts(llms.ChatMessageTypeHuman, reflectPrompt),
 	}
 
@@ -1024,7 +1020,9 @@ func (s *SupervisorAgent) runBrowserFastPath(
 
 	// Add user message with page context prefix
 	messages = append(messages, llms.TextParts(llms.ChatMessageTypeHuman,
-		fmt.Sprintf("[当前已在浏览器页面中，请直接在上面的页面快照中操作] %s", userInput)))
+		prompts.MustRender("browser_user_message_prefix.template.md", map[string]string{
+			"userInput": userInput,
+		})))
 
 	if onTrace != nil {
 		onTrace(NewTrace(sessionID, TracePhaseBrowserStart, true).
@@ -1076,14 +1074,17 @@ func (s *SupervisorAgent) runBrowserFastPath(
 	}
 
 	// === Phase 3: Execute with iteration limit ===
-	maxIters := 8 // browser tasks never need more than 8 rounds
+	maxIters := s.config.MaxBrowserIterations
+	if maxIters <= 0 {
+		maxIters = 8
+	}
 	state := newState(messages)
 	state.Meta[metaKeyIteration] = 0
 	state.Meta[metaKeyMaxIter] = maxIters
 	state.Meta[metaKeyUserInput] = userInput
 	state.Meta[metaKeySessionID] = sessionID
 
-	callHistory := make(map[string]int)
+	execSteps := make([]execStep, 0, maxIters*2)
 	repLimit := s.config.RepetitionLimit
 	if repLimit <= 0 {
 		repLimit = 3
@@ -1093,7 +1094,7 @@ func (s *SupervisorAgent) runBrowserFastPath(
 	for iter := 0; iter < maxIters; iter++ {
 		select {
 		case <-ctx.Done():
-			return "任务已取消", nil
+			return prompts.MustLoad("task_cancelled.md"), nil
 		default:
 		}
 
@@ -1110,10 +1111,10 @@ func (s *SupervisorAgent) runBrowserFastPath(
 
 		// Approach-limit hint
 		if iter >= maxIters-2 {
-			hintMsg := fmt.Sprintf(
-				"[SYSTEM NOTE] 这是第 %d/%d 轮。必须立即给出最终答案，不要再调用工具。",
-				iter+1, maxIters,
-			)
+			hintMsg := prompts.MustRender("approach_limit_hint_browser.template.md", map[string]string{
+				"iteration":     fmt.Sprintf("%d", iter+1),
+				"maxIterations": fmt.Sprintf("%d", maxIters),
+			})
 			state.Messages = append(state.Messages, llms.TextParts(llms.ChatMessageTypeHuman, hintMsg))
 		}
 
@@ -1146,7 +1147,7 @@ func (s *SupervisorAgent) runBrowserFastPath(
 				}
 			}
 			if finalAnswer == "" {
-				finalAnswer = "浏览器操作已完成。"
+				finalAnswer = prompts.MustLoad("browser_done_default.md")
 			}
 			logging.L().Info("browser_fast_done",
 				"session_id", sessionID,
@@ -1155,24 +1156,6 @@ func (s *SupervisorAgent) runBrowserFastPath(
 			)
 			emitStatus(StatusCompleted, "浏览器任务极速完成")
 			return finalAnswer, nil
-		}
-
-		// Repetition detection
-		repetitionDetected := false
-		for _, p := range lastMsg.Parts {
-			if tc, ok := p.(llms.ToolCall); ok {
-				cs := callSummary{tool: tc.FunctionCall.Name, input: tc.FunctionCall.Arguments}
-				key := cs.String()
-				callHistory[key]++
-				if callHistory[key] > repLimit {
-					repetitionDetected = true
-				}
-			}
-		}
-		if repetitionDetected {
-			nag := "[系统指令] 检测到重复调用同一工具。请立即基于已有信息给出最终答案。"
-			state.Messages = append(state.Messages, llms.TextParts(llms.ChatMessageTypeHuman, nag))
-			continue
 		}
 
 		// Denial check
@@ -1192,14 +1175,67 @@ func (s *SupervisorAgent) runBrowserFastPath(
 			}
 		}
 		if denialDetected {
-			rejectionMsg := "抱歉，该操作此前已被拒绝。任务无法继续执行。"
+			rejectionMsg := prompts.MustLoad("task_denied_retry.md")
 			return rejectionMsg, nil
 		}
 
-		// Execute tools
+		// Execute tools (capture message count before execution to locate
+		// newly added tool-response messages afterwards).
+		msgBeforeTools := len(state.Messages)
 		state, err = runnable.graph.nodes["tools"](ctx, state)
 		if err != nil {
 			return "", fmt.Errorf("browser tools iteration %d: %w", iter, err)
+		}
+
+		// Collect tool outputs for loop detection
+		for _, p := range lastMsg.Parts {
+			if tc, ok := p.(llms.ToolCall); ok {
+				found := false
+				for j := msgBeforeTools; j < len(state.Messages); j++ {
+					tr := state.Messages[j]
+					if tr.Role != llms.ChatMessageTypeTool {
+						continue
+					}
+					for _, tp := range tr.Parts {
+						if tcr, ok := tp.(llms.ToolCallResponse); ok {
+							if tcr.ToolCallID == tc.ID {
+								execSteps = append(execSteps, execStep{
+									tool:   tc.FunctionCall.Name,
+									input:  tc.FunctionCall.Arguments,
+									output: execStepFingerprint(tcr.Content, 200),
+								})
+								found = true
+								break
+							}
+						}
+					}
+					if found {
+						break
+					}
+				}
+			}
+		}
+
+		// Loop detection: check if the execution history contains a
+		// repeating cycle where every step has identical (tool, input, output).
+		// Only flag a dead loop if the cycle has repeated >= repLimit times.
+		if cycleLen, loop := detectExecLoop(execSteps); loop {
+			cycles := len(execSteps) / cycleLen
+			if cycles >= repLimit {
+				logging.L().Warn("browser_exec_loop_detected",
+					"session_id", sessionID,
+					"cycle_len", cycleLen,
+					"cycles", cycles,
+					"rep_limit", repLimit,
+				)
+				// Truncate messages back to before the assistant(tool_calls)
+				// that triggered this iteration, so the final LLM call below
+				// sees a clean history.
+				state.Messages = state.Messages[:msgBeforeTools]
+				nag := prompts.MustLoad("loop_detected_browser.md")
+				state.Messages = append(state.Messages, llms.TextParts(llms.ChatMessageTypeHuman, nag))
+				break
+			}
 		}
 
 		// Check for denied operations in tool responses
@@ -1212,7 +1248,7 @@ func (s *SupervisorAgent) runBrowserFastPath(
 				if tc, ok := part.(llms.ToolCallResponse); ok {
 					if strings.Contains(tc.Content, "USER REJECTED:") ||
 						strings.Contains(tc.Content, "SECURITY BLOCKED:") {
-						rejectionMsg := "操作已被阻止。浏览器任务终止。"
+						rejectionMsg := prompts.MustLoad("task_blocked_browser.md")
 						return rejectionMsg, nil
 					}
 				}
@@ -1222,16 +1258,16 @@ func (s *SupervisorAgent) runBrowserFastPath(
 
 	// Max iterations — force final answer
 	finalMsg := llms.TextParts(llms.ChatMessageTypeHuman,
-		"[系统指令] 已达到最大迭代次数。请基于已收集的浏览器信息给出最终答案。不要调用工具。")
+		prompts.MustLoad("max_iterations_browser.md"))
 	state.Messages = append(state.Messages, finalMsg)
 
 	resp, err := s.llm.GenerateContent(ctx, state.Messages)
 	if err != nil || len(resp.Choices) == 0 {
-		return "浏览器任务已达到最大轮次，但未获取到最终结果。", nil
+		return prompts.MustLoad("browser_max_iters_no_result.md"), nil
 	}
 	answer := sanitizeLLMResponse(resp.Choices[0].Content)
 	if answer == "" {
-		answer = "浏览器操作已完成，但无法生成总结。"
+		answer = prompts.MustLoad("browser_no_summary.md")
 	}
 	emitStatus(StatusCompleted, "浏览器任务完成（已达最大轮次）")
 	return answer, nil
@@ -1328,14 +1364,17 @@ func (s *SupervisorAgent) runEmailFastPath(
 	}
 
 	// === Phase 3: Execute with iteration limit ===
-	maxIters := 10 // email tasks rarely need more than 10 rounds
+	maxIters := s.config.MaxEmailIterations
+	if maxIters <= 0 {
+		maxIters = 10
+	}
 	state := newState(messages)
 	state.Meta[metaKeyIteration] = 0
 	state.Meta[metaKeyMaxIter] = maxIters
 	state.Meta[metaKeyUserInput] = userInput
 	state.Meta[metaKeySessionID] = sessionID
 
-	callHistory := make(map[string]int)
+	execSteps := make([]execStep, 0, maxIters*2)
 	repLimit := s.config.RepetitionLimit
 	if repLimit <= 0 {
 		repLimit = 3
@@ -1345,7 +1384,7 @@ func (s *SupervisorAgent) runEmailFastPath(
 	for iter := 0; iter < maxIters; iter++ {
 		select {
 		case <-ctx.Done():
-			return "任务已取消", nil
+			return prompts.MustLoad("task_cancelled.md"), nil
 		default:
 		}
 
@@ -1362,10 +1401,10 @@ func (s *SupervisorAgent) runEmailFastPath(
 
 		// Approach-limit hint
 		if iter >= maxIters-2 {
-			hintMsg := fmt.Sprintf(
-				"[SYSTEM NOTE] 这是第 %d/%d 轮。必须立即给出最终答案（邮件摘要），不要再调用工具。",
-				iter+1, maxIters,
-			)
+			hintMsg := prompts.MustRender("approach_limit_hint_email.template.md", map[string]string{
+				"iteration":     fmt.Sprintf("%d", iter+1),
+				"maxIterations": fmt.Sprintf("%d", maxIters),
+			})
 			state.Messages = append(state.Messages, llms.TextParts(llms.ChatMessageTypeHuman, hintMsg))
 		}
 
@@ -1398,7 +1437,7 @@ func (s *SupervisorAgent) runEmailFastPath(
 				}
 			}
 			if finalAnswer == "" {
-				finalAnswer = "邮件处理已完成。"
+				finalAnswer = prompts.MustLoad("email_done_default.md")
 			}
 			logging.L().Info("email_fast_done",
 				"session_id", sessionID,
@@ -1407,24 +1446,6 @@ func (s *SupervisorAgent) runEmailFastPath(
 			)
 			emitStatus(StatusCompleted, "邮件任务完成")
 			return finalAnswer, nil
-		}
-
-		// Repetition detection
-		repetitionDetected := false
-		for _, p := range lastMsg.Parts {
-			if tc, ok := p.(llms.ToolCall); ok {
-				cs := callSummary{tool: tc.FunctionCall.Name, input: tc.FunctionCall.Arguments}
-				key := cs.String()
-				callHistory[key]++
-				if callHistory[key] > repLimit {
-					repetitionDetected = true
-				}
-			}
-		}
-		if repetitionDetected {
-			nag := "[系统指令] 检测到重复调用同一工具。请立即基于已有信息给出最终答案（邮件摘要）。"
-			state.Messages = append(state.Messages, llms.TextParts(llms.ChatMessageTypeHuman, nag))
-			continue
 		}
 
 		// Denial check
@@ -1444,14 +1465,56 @@ func (s *SupervisorAgent) runEmailFastPath(
 			}
 		}
 		if denialDetected {
-			rejectionMsg := "抱歉，该操作此前已被拒绝。邮件任务无法继续执行。"
+			rejectionMsg := prompts.MustLoad("task_denied_retry.md")
 			return rejectionMsg, nil
 		}
 
 		// Execute tools
+		msgBeforeTools := len(state.Messages)
 		state, err = runnable.graph.nodes["tools"](ctx, state)
 		if err != nil {
 			return "", fmt.Errorf("email tools iteration %d: %w", iter, err)
+		}
+
+		// Collect tool outputs for loop detection
+		for _, p := range lastMsg.Parts {
+			if tc, ok := p.(llms.ToolCall); ok {
+				for j := msgBeforeTools; j < len(state.Messages); j++ {
+					tr := state.Messages[j]
+					if tr.Role != llms.ChatMessageTypeTool {
+						continue
+					}
+					for _, tp := range tr.Parts {
+						if tcr, ok := tp.(llms.ToolCallResponse); ok {
+							if tcr.ToolCallID == tc.ID {
+								execSteps = append(execSteps, execStep{
+									tool:   tc.FunctionCall.Name,
+									input:  tc.FunctionCall.Arguments,
+									output: execStepFingerprint(tcr.Content, 200),
+								})
+								break
+							}
+						}
+					}
+				}
+			}
+		}
+
+		// Loop detection
+		if cycleLen, loop := detectExecLoop(execSteps); loop {
+			cycles := len(execSteps) / cycleLen
+			if cycles >= repLimit {
+				logging.L().Warn("email_exec_loop_detected",
+					"session_id", sessionID,
+					"cycle_len", cycleLen,
+					"cycles", cycles,
+					"rep_limit", repLimit,
+				)
+				state.Messages = state.Messages[:msgBeforeTools]
+				nag := prompts.MustLoad("loop_detected_email.md")
+				state.Messages = append(state.Messages, llms.TextParts(llms.ChatMessageTypeHuman, nag))
+				break
+			}
 		}
 
 		// Check for denied operations in tool responses
@@ -1464,7 +1527,7 @@ func (s *SupervisorAgent) runEmailFastPath(
 				if tc, ok := part.(llms.ToolCallResponse); ok {
 					if strings.Contains(tc.Content, "USER REJECTED:") ||
 						strings.Contains(tc.Content, "SECURITY BLOCKED:") {
-						rejectionMsg := "操作已被阻止。邮件任务终止。"
+						rejectionMsg := prompts.MustLoad("task_blocked_email.md")
 						return rejectionMsg, nil
 					}
 				}
@@ -1479,11 +1542,11 @@ func (s *SupervisorAgent) runEmailFastPath(
 
 	resp, err := s.llm.GenerateContent(ctx, state.Messages)
 	if err != nil || len(resp.Choices) == 0 {
-		return "邮件任务已达到最大轮次，但未获取到最终结果。", nil
+		return prompts.MustLoad("email_max_iters_no_result.md"), nil
 	}
 	answer := sanitizeLLMResponse(resp.Choices[0].Content)
 	if answer == "" {
-		answer = "邮件处理已完成，但无法生成摘要。"
+		answer = prompts.MustLoad("email_no_summary.md")
 	}
 	emitStatus(StatusCompleted, "邮件任务完成（已达最大轮次）")
 	return answer, nil

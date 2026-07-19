@@ -51,6 +51,8 @@ export namespace config {
 	    return_intermediate_steps: boolean;
 	    enable_multi_agent: boolean;
 	    max_replan_rounds: number;
+	    max_browser_iterations: number;
+	    max_email_iterations: number;
 	
 	    static createFrom(source: any = {}) {
 	        return new AgentConfig(source);
@@ -67,6 +69,8 @@ export namespace config {
 	        this.return_intermediate_steps = source["return_intermediate_steps"];
 	        this.enable_multi_agent = source["enable_multi_agent"];
 	        this.max_replan_rounds = source["max_replan_rounds"];
+	        this.max_browser_iterations = source["max_browser_iterations"];
+	        this.max_email_iterations = source["max_email_iterations"];
 	    }
 	}
 	export class MCPServerConfig {

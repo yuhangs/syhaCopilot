@@ -740,24 +740,24 @@ func preScanBrowser(nameToTool map[string]tools.Tool) *preScanResult {
 				Tabs      []map[string]string `json:"tabs"`
 			}
 			if json.Unmarshal([]byte(tabResult), &tabData) == nil {
-				result.TabCount = tabData.TotalTabs
-				var sb strings.Builder
-				sb.WriteString(fmt.Sprintf(
-					"🔺🔺🔺 【系统自动扫描 — 浏览器标签页总览】当前打开了 %d 个标签页：\n",
-					tabData.TotalTabs,
-				))
-				for _, t := range tabData.Tabs {
-					activeMark := ""
-					if t["is_active"] == "true" {
-						activeMark = " ◀◀◀ 当前活动"
-					}
-					sb.WriteString(fmt.Sprintf("  [%s] %s — %s%s\n",
-						t["index"], t["title"], t["url"], activeMark))
+			result.TabCount = tabData.TotalTabs
+			var sb strings.Builder
+			sb.WriteString(prompts.MustRender("browser_prescan_tab_header.template.md", map[string]string{
+				"tabCount": fmt.Sprintf("%d", tabData.TotalTabs),
+			}))
+			sb.WriteString("\n")
+			for _, t := range tabData.Tabs {
+				activeMark := ""
+				if t["is_active"] == "true" {
+					activeMark = " ◀◀◀ 当前活动"
 				}
-				if tabData.TotalTabs > 1 {
-					sb.WriteString("\n🔺 铁律：如果目标页面已在上面列表中 → browser_switch_tab({index:N}) 切换过去！禁止 browser_navigate！\n")
-				}
-				result.TabSummary = sb.String()
+				sb.WriteString(fmt.Sprintf("  [%s] %s — %s%s\n",
+					t["index"], t["title"], t["url"], activeMark))
+			}
+			if tabData.TotalTabs > 1 {
+				sb.WriteString("\n" + prompts.MustLoad("browser_tab_iron_rule.md") + "\n")
+			}
+			result.TabSummary = sb.String()
 			}
 		}
 	}
@@ -770,11 +770,10 @@ func preScanBrowser(nameToTool map[string]tools.Tool) *preScanResult {
 			if len(snapResult) > 6000 {
 				snapResult = snapResult[:6000] + "\n...(snapshot truncated for brevity, use browser_snapshot for full data)"
 			}
-			var sb strings.Builder
-			sb.WriteString("🔺🔺🔺 【系统自动扫描 — 当前页面快照】\n")
-			sb.WriteString(prompts.MustLoad("browser_prescan_snapshot_hint.md") + "\n\n")
-			sb.WriteString(snapResult)
-			result.SnapshotText = sb.String()
+			result.SnapshotText = prompts.MustRender("browser_prescan_snapshot.template.md", map[string]string{
+				"hint":     prompts.MustLoad("browser_prescan_snapshot_hint.md"),
+				"snapshot": snapResult,
+			})
 		}
 	}
 
@@ -805,7 +804,9 @@ func buildEmailFastPrompt(userInput string) string {
 func buildWorkerSystemPrompt(role, desc, prevContext, skillContext, availableSkills, browserContext string, toolDefs []llms.Tool) string {
 	var bcSection string
 	if browserContext != "" {
-		bcSection = "\n\n## 🔺 浏览器当前状态（页面优先原则）\n" + browserContext + "\n"
+		bcSection = prompts.MustRender("worker_browser_context.template.md", map[string]string{
+			"browserContext": browserContext,
+		})
 	}
 
 	// Detect if this worker is a "结果汇报/合成" role — they should NOT re-execute or verify
@@ -1322,7 +1323,7 @@ func runWorkerLoop(
 
 	// Max iterations — force final answer
 	finalHint := llms.TextParts(llms.ChatMessageTypeHuman,
-		"[系统指令] 已达到最大迭代次数，请立即给出最终结果。不要再调用任何工具。")
+		prompts.MustLoad("max_iterations_general.md"))
 	messages = append(messages, finalHint)
 	resp, err := llm.GenerateContent(ctx, messages)
 	if err != nil || len(resp.Choices) == 0 {

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef } from 'react';
 import { PanelRightOpen, PanelRightClose, Square, RotateCcw } from 'lucide-react';
 import { useChatStore, useSessionStore, useUIStore } from '@/stores';
 import { MessageList } from '../chat/MessageList';
@@ -37,37 +37,7 @@ export const CenterPanel: React.FC = () => {
   const confirmBrowserLogin = useChatStore((s) => s.confirmBrowserLogin);
   const cancelBrowserLogin = useChatStore((s) => s.cancelBrowserLogin);
 
-  // Countdown for auto-deny (60 seconds)
-  const [confirmCountdown, setConfirmCountdown] = useState(60);
-  const countdownRef = useRef<ReturnType<typeof setInterval> | null>(null);
-
-  useEffect(() => {
-    if (pendingConfirmReq) {
-      setConfirmCountdown(60);
-      countdownRef.current = setInterval(() => {
-        setConfirmCountdown((prev) => {
-          if (prev <= 1) {
-            // Auto-deny on timeout
-            confirmToolCall(false);
-            return 0;
-          }
-          return prev - 1;
-        });
-      }, 1000);
-    } else {
-      if (countdownRef.current) {
-        clearInterval(countdownRef.current);
-        countdownRef.current = null;
-      }
-      setConfirmCountdown(60);
-    }
-    return () => {
-      if (countdownRef.current) {
-        clearInterval(countdownRef.current);
-        countdownRef.current = null;
-      }
-    };
-  }, [pendingConfirmReq, confirmToolCall]);
+  // Security confirmation: wait indefinitely for user response, no auto-deny.
 
   useEffect(() => {
     if (selectedId) fetchMessages(selectedId);
@@ -112,7 +82,6 @@ export const CenterPanel: React.FC = () => {
 
   const handleClearHistory = useCallback(async () => {
     if (!selectedId) return;
-    if (!window.confirm('确定要清除当前会话的所有历史记录吗？此操作不可撤销。')) return;
     try {
       await clearHistory(selectedId);
       addToast({ type: 'info', message: '会话历史已清除' });
@@ -155,7 +124,6 @@ export const CenterPanel: React.FC = () => {
       req={pendingConfirmReq}
       onApprove={() => confirmToolCall(true)}
       onDeny={() => confirmToolCall(false)}
-      remainingSeconds={confirmCountdown}
     />
   ) : null;
 

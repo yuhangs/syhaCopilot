@@ -183,6 +183,9 @@ func (m *BrowserManager) launchInternal(headless bool) error {
 	emit("browser_starting", "正在启动 Chromium 浏览器...")
 
 	// Launch Chromium
+	// NOTE: Proxy is intentionally NOT injected via --proxy-server or context
+	// options. The browser uses the system network directly. If proxy is needed,
+	// the user should configure it manually in Chromium's settings.
 	launchOpts := playwright.BrowserTypeLaunchOptions{
 		Headless: playwright.Bool(headless),
 		Args: []string{
@@ -217,9 +220,29 @@ func (m *BrowserManager) launchInternal(headless bool) error {
 			Width:  m.cfg.Width,
 			Height: m.cfg.Height,
 		},
-		Locale:          playwright.String("zh-CN"),
-		AcceptDownloads:  playwright.Bool(true),
+		Locale:            playwright.String("zh-CN"),
+		AcceptDownloads:   playwright.Bool(true),
 		IgnoreHttpsErrors: playwright.Bool(true),
+	}
+
+	// Apply proxy at the context level with authentication support.
+	// Unlike --proxy-server arg, this allows Playwright to handle proxy auth
+	// (Basic) transparently for all requests made by this context.
+	if m.cfg.ProxyURL != "" {
+		contextOpts.Proxy = &playwright.Proxy{
+			Server: m.cfg.ProxyURL,
+		}
+		if m.cfg.ProxyUsername != "" {
+			contextOpts.Proxy.Username = playwright.String(m.cfg.ProxyUsername)
+			contextOpts.Proxy.Password = playwright.String(m.cfg.ProxyPassword)
+		}
+		if m.cfg.NoProxy != "" {
+			contextOpts.Proxy.Bypass = playwright.String(m.cfg.NoProxy)
+		}
+		logging.L().Info("browser_context_proxy_configured",
+			"has_auth", m.cfg.ProxyUsername != "",
+			"no_proxy", m.cfg.NoProxy,
+		)
 	}
 
 	t4 := time.Now()

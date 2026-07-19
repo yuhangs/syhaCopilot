@@ -8,7 +8,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"sync"
-	"syscall"
 	"time"
 
 	"github.com/google/uuid"
@@ -101,7 +100,7 @@ func (e *Executor) runShell(ctx context.Context, code, workDir string) (string, 
 	// Use cmd.exe /c on Windows, /bin/sh -c on Unix
 	exe := exec.CommandContext(ctx, "cmd", "/c", code)
 	exe.Dir = workDir
-	exe.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
+	exe.SysProcAttr = newSysProcAttr()
 
 	var stdoutBuf, stderrBuf bytes.Buffer
 	exe.Stdout = &stdoutBuf
@@ -154,7 +153,7 @@ func (e *Executor) runJavaScript(ctx context.Context, code, workDir string) (str
 func (e *Executor) runCommand(ctx context.Context, workDir, name string, args ...string) (string, string, int, error) {
 	exe := exec.CommandContext(ctx, name, args...)
 	exe.Dir = workDir
-	exe.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
+	exe.SysProcAttr = newSysProcAttr()
 
 	var stdoutBuf, stderrBuf bytes.Buffer
 	exe.Stdout = &stdoutBuf

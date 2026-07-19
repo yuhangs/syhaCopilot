@@ -1,0 +1,1 @@
+当前模型不支持工具调用（Function Calling）。请切换到支持工具调用的模型（如 deepseek-v4、GPT-4o 等）后重试。

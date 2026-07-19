@@ -69,6 +69,11 @@ type Handler struct {
 	// can show browser launch progress during agent tool execution.
 	activeSessionID string
 
+	// sessionCancels stores cancel functions for active agent tasks, keyed by
+	// session ID. StopTask calls the cancel function to interrupt execution.
+	sessionCancels   map[string]context.CancelFunc
+	sessionCancelsMu sync.Mutex
+
 	// pendingConfirmations maps callID → chan bool for blocking tool execution
 	// until the user responds to a security confirmation dialog.
 	pendingConfirmations sync.Map
@@ -85,13 +90,14 @@ func NewHandler(database *db.DB, cfg *config.Config, dataRoot, logDir string) *H
 	}
 
 	h := &Handler{
-		db:           database,
-		config:       cfg,
-		dataRoot:     dataRoot,
-		logDir:       logDir,
-		fileManager:  filesys.NewFileManager(filepath.Join(dataRoot, "tmp")),
-		toolRegistry: syhatool.NewRegistry(),
-		mcpClient:    mcp.NewClient(),
+		db:             database,
+		config:         cfg,
+		dataRoot:       dataRoot,
+		logDir:         logDir,
+		fileManager:    filesys.NewFileManager(filepath.Join(dataRoot, "tmp")),
+		toolRegistry:   syhatool.NewRegistry(),
+		mcpClient:      mcp.NewClient(),
+		sessionCancels: make(map[string]context.CancelFunc),
 	}
 
 	// Memory system
@@ -458,8 +464,16 @@ func (h *Handler) DeleteMessage(sessionID, messageID string) error {
 }
 
 // ClearHistory removes all messages for a session (but preserves the session itself).
+// Also clears short-term memory so the LLM context is fully reset.
 func (h *Handler) ClearHistory(sessionID string) error {
-	return h.db.ClearMessages(sessionID)
+	if err := h.db.ClearMessages(sessionID); err != nil {
+		return err
+	}
+	// Clear short-term conversation memory so old context won't leak into new messages
+	if h.memoryMgr != nil {
+		_ = h.memoryMgr.Clear(context.Background(), sessionID)
+	}
+	return nil
 }
 
 // ---- Chat / Agent Interaction ----
@@ -506,8 +520,18 @@ func (h *Handler) SendMessage(sessionID, input string) (string, error) {
 		"prompt", h.buildSystemPrompt(input),
 	)
 
-	// Run the agent with callback progress reporting.
-	ctx := context.Background()
+	// Run the agent with a cancellable context so StopTask can interrupt it.
+	ctx, cancel := context.WithCancel(context.Background())
+	h.sessionCancelsMu.Lock()
+	h.sessionCancels[sessionID] = cancel
+	h.sessionCancelsMu.Unlock()
+	defer func() {
+		h.sessionCancelsMu.Lock()
+		delete(h.sessionCancels, sessionID)
+		h.sessionCancelsMu.Unlock()
+		cancel()
+	}()
+
 	var result string
 	var err error
 
@@ -578,7 +602,9 @@ func (h *Handler) SendMessage(sessionID, input string) (string, error) {
 	h.db.UpdateSessionTitle(sessionID, h.generateTitle(input))
 
 	// --- Extract and persist memories from this conversation turn ---
-	go h.extractMemories(ctx, sessionID)
+	// Use a standalone context so the goroutine is not cancelled when
+	// SendMessage returns and the request-scoped ctx is cancelled.
+	go h.extractMemories(context.Background(), sessionID)
 
 	// Notify frontend that the task completed normally
 	runtime.EventsEmit(h.ctx, "agent:stopped", sessionID)
@@ -663,6 +689,19 @@ func (h *Handler) buildSystemPrompt(userInput string) string {
 
 // StopTask cancels the currently running agent task.
 func (h *Handler) StopTask(sessionID string) {
+	h.sessionCancelsMu.Lock()
+	cancel, ok := h.sessionCancels[sessionID]
+	if ok {
+		delete(h.sessionCancels, sessionID)
+	}
+	h.sessionCancelsMu.Unlock()
+
+	if ok {
+		logging.L().Info("task_cancelled_by_user",
+			"session_id", sessionID,
+		)
+		cancel()
+	}
 	runtime.EventsEmit(h.ctx, "agent:stopped", sessionID)
 }
 
@@ -717,23 +756,13 @@ func (h *Handler) newConfirmCallback(sessionID string) func(toolName, toolInput,
 			"reason", reason,
 		)
 
-		// Block for up to 60 seconds waiting for user response.
-		// If the user does not respond, auto-deny for safety.
-		select {
-		case approved := <-ch:
-			if approved {
-				return true, ""
-			}
-			return false, "user denied the operation"
-		case <-time.After(60 * time.Second):
-			h.pendingConfirmations.Delete(callID)
-			logging.L().Warn("confirm_timeout",
-				"session_id", sessionID,
-				"call_id", callID,
-				"tool", toolName,
-			)
-			return false, "confirmation timeout — operation auto-denied"
+		// Block indefinitely waiting for user response.
+		// No timeout — user must explicitly approve or deny.
+		approved := <-ch
+		if approved {
+			return true, ""
 		}
+		return false, "user denied the operation"
 	}
 }
 

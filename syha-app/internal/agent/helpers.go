@@ -87,6 +87,73 @@ type callSummary struct {
 func (c callSummary) String() string { return c.tool + ":" + c.input }
 
 // ====================================================================
+// executionStep — a single tool execution with its result, used for
+// cycle-based loop detection.
+// ====================================================================
+
+type execStep struct {
+	tool   string
+	input  string
+	output string // truncated result fingerprint (first ~200 chars)
+}
+
+// execStepFingerprint creates a representative fingerprint of a tool result
+// string for cycle detection. For long outputs (e.g. HTML pages), it samples
+// from the head, middle, and tail to avoid false positives caused by shared
+// boilerplate (e.g. identical <head> sections across SPA pages).
+//
+// Short or equal length: returns raw string as-is.
+// Long (> maxLen): returns head + middle + tail samples, each ~maxLen/3 runes.
+func execStepFingerprint(raw string, maxLen int) string {
+	runes := []rune(raw)
+	if len(runes) <= maxLen {
+		return raw
+	}
+	chunk := maxLen / 3
+	mid := len(runes) / 2
+	head := string(runes[:max(chunk, 1)])
+	middle := string(runes[max(mid-chunk/2, chunk) : min(mid+chunk/2, len(runes)-chunk)])
+	tail := string(runes[len(runes)-chunk:])
+	return head + middle + tail
+}
+
+// detectExecLoop checks whether the sequence of executed steps contains a
+// repeating cycle where every step in the cycle has identical (tool, input,
+// output) to its counterpart in the previous occurrence.
+//
+// Returns cycleLen (the number of steps in one cycle) and true if a loop is
+// detected, otherwise 0, false.
+//
+// Examples:
+//   - [click(page2), snap(page2), click(page2), snap(page2)] → cycleLen=2, true
+//     (click+snap cycle repeated twice with same outputs = dead loop)
+//   - [click(page2), snap(page2), click(page3), snap(page3)] → false
+//     (outputs differ = legitimate pagination)
+//   - [click, click] with same input+output → cycleLen=1, true
+func detectExecLoop(steps []execStep) (int, bool) {
+	n := len(steps)
+	// Try cycle lengths from 1 up to n/2
+	for cycleLen := 1; cycleLen <= n/2; cycleLen++ {
+		if n < cycleLen*2 {
+			break
+		}
+		match := true
+		for i := 0; i < cycleLen; i++ {
+			a := steps[n-cycleLen+i]       // current occurrence
+			b := steps[n-2*cycleLen+i]     // previous occurrence
+			if a.tool != b.tool || a.input != b.input || a.output != b.output {
+				match = false
+				break
+			}
+		}
+		if match {
+			return cycleLen, true
+		}
+	}
+	return 0, false
+}
+
+// ====================================================================
 // Tool conversion and lookup utilities
 // ====================================================================
 
@@ -827,10 +894,9 @@ func postSynthesisFileVerify(userInput, finalAnswer string, onStreamToken func(s
 	if toolExecutionEvidence(finalAnswer) {
 		return ""
 	}
-	warning := fmt.Sprintf(
-		"\n\n---\n⚠️ **防幻觉校验警告**\n\n请求了文件产出（%s），但回答中缺乏实际创建证据。文件可能未实际生成。",
-		intent,
-	)
+	warning := prompts.MustRender("output_file_verify_warning.template.md", map[string]string{
+		"intent": intent,
+	})
 	if onStreamToken != nil {
 		onStreamToken(warning)
 	}

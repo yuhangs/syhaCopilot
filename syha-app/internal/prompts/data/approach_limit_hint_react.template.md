@@ -1,0 +1,1 @@
+[SYSTEM NOTE] You are at iteration {{iteration}} of {{maxIterations}}. MUST provide final text answer NOW. Do NOT call tools.

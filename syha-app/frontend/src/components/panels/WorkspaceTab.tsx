@@ -161,7 +161,6 @@ export const WorkspaceTab: React.FC = () => {
           {memories.length > 0 && (
             <button
               onClick={async () => {
-                if (!window.confirm('确定要清除所有记忆吗？此操作不可撤销，但不会影响会话历史记录。')) return;
                 try {
                   await api.forgetAllMemories();
                   addToast({ type: 'info', message: '所有记忆已清除' });

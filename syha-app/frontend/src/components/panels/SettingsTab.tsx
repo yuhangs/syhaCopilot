@@ -641,14 +641,36 @@ export const SettingsTab: React.FC = () => {
           </p>
         </div>
         <div className="settings-field">
-          <label className="settings-label">重复限制</label>
+          <label className="settings-label">操作死循环检测</label>
           <input type="number" className="settings-input"
             value={agent.repetition_limit}
             onChange={(e) => updateAgent({ repetition_limit: parseInt(e.target.value, 10) || 3 })}
             min={1} max={10}
           />
           <p style={{ fontSize: '11px', color: 'var(--color-text-tertiary)', marginTop: '4px' }}>
-            同一工具+参数允许重复调用的最大次数（默认 3，超出后引导 Agent 切换策略）
+            检测操作循环（相同工具+相同入参+相同出参）重复多少次后判定为死循环并终止（默认 3）
+          </p>
+        </div>
+        <div className="settings-field">
+          <label className="settings-label">浏览器快速通道迭代次数</label>
+          <input type="number" className="settings-input"
+            value={agent.max_browser_iterations ?? 8}
+            onChange={(e) => updateAgent({ max_browser_iterations: parseInt(e.target.value, 10) || 8 })}
+            min={3} max={50}
+          />
+          <p style={{ fontSize: '11px', color: 'var(--color-text-tertiary)', marginTop: '4px' }}>
+            浏览器操作任务的工具调用最大轮数（默认 8，超出后强制给出结果）
+          </p>
+        </div>
+        <div className="settings-field">
+          <label className="settings-label">邮件处理迭代次数</label>
+          <input type="number" className="settings-input"
+            value={agent.max_email_iterations ?? 10}
+            onChange={(e) => updateAgent({ max_email_iterations: parseInt(e.target.value, 10) || 10 })}
+            min={3} max={50}
+          />
+          <p style={{ fontSize: '11px', color: 'var(--color-text-tertiary)', marginTop: '4px' }}>
+            邮件处理任务的工具调用最大轮数（默认 10，超出后强制给出结果）
           </p>
         </div>
 
